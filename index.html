@@ -104,6 +104,15 @@
 
     .btn:hover { background: #f0efe8; }
     .btn:active { transform: scale(0.93); }
+    .btn:disabled { opacity: 0.35; cursor: default; transform: none; }
+
+    .status {
+      margin-top: 1.5rem;
+      font-size: 13px;
+      color: #888780;
+      text-align: center;
+      min-height: 18px;
+    }
 
     .wrapper {
       padding: 2rem;
@@ -117,61 +126,104 @@
   <div class="wrapper">
     <div class="scene">
       <div class="cube" id="cube">
-        <div class="face face-front"  id="face-front">0</div>
-        <div class="face face-top"    id="face-top">1</div>
-        <div class="face face-bottom" id="face-bottom">-1</div>
+        <div class="face face-front"  id="face-front">…</div>
+        <div class="face face-top"    id="face-top"></div>
+        <div class="face face-bottom" id="face-bottom"></div>
       </div>
     </div>
 
     <div class="controls">
-      <button class="btn" id="btn-dec" aria-label="Decrease">−</button>
-      <button class="btn" id="btn-inc" aria-label="Increase">+</button>
+      <button class="btn" id="btn-dec" aria-label="Decrease" disabled>−</button>
+      <button class="btn" id="btn-inc" aria-label="Increase" disabled>+</button>
     </div>
+
+    <div class="status" id="status">Connecting…</div>
   </div>
 
-  <script>
-    var count = 0;
-    var animating = false;
-    var currentRotation = 0;
+  <script type="module">
+    import { initializeApp }                      from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+    import { getDatabase, ref, onValue, runTransaction }
+      from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 
-    var cube   = document.getElementById('cube');
-    var front  = document.getElementById('face-front');
-    var top    = document.getElementById('face-top');
-    var bottom = document.getElementById('face-bottom');
+    const firebaseConfig = {
+      apiKey:            "AIzaSyAhsBx58hcBSwCNzAqTYDCjWgV0QC_nQhM",
+      authDomain:        "cube-counter-e28ea.firebaseapp.com",
+      databaseURL:       "https://cube-counter-e28ea-default-rtdb.firebaseio.com",
+      projectId:         "cube-counter-e28ea",
+      storageBucket:     "cube-counter-e28ea.firebasestorage.app",
+      messagingSenderId: "28947641921",
+      appId:             "1:28947641921:web:682a4b73b8f73313d0b8c0"
+    };
 
-    function roll(dir) {
-      if (animating) return;
+    const app      = initializeApp(firebaseConfig);
+    const db       = getDatabase(app);
+    const countRef = ref(db, 'count');
+
+    const cube    = document.getElementById('cube');
+    const front   = document.getElementById('face-front');
+    const top     = document.getElementById('face-top');
+    const bottom  = document.getElementById('face-bottom');
+    const btnInc  = document.getElementById('btn-inc');
+    const btnDec  = document.getElementById('btn-dec');
+    const status  = document.getElementById('status');
+
+    let displayedCount  = null;
+    let animating       = false;
+    let currentRotation = 0;
+    let pendingCount    = null;
+
+    function setFaces(n) {
+      front.textContent  = n;
+      top.textContent    = n + 1;
+      bottom.textContent = n - 1;
+    }
+
+    function animateTo(newCount) {
+      if (displayedCount === null) {
+        displayedCount = newCount;
+        setFaces(newCount);
+        return;
+      }
+      if (newCount === displayedCount) return;
+
+      if (animating) {
+        pendingCount = newCount;
+        return;
+      }
+
       animating = true;
-
-      var next = dir === 'up' ? count + 1 : count - 1;
+      var dir = newCount > displayedCount ? 'up' : 'down';
 
       if (dir === 'up') {
-        top.textContent = next;
+        top.textContent = newCount;
         currentRotation -= 90;
       } else {
-        bottom.textContent = next;
+        bottom.textContent = newCount;
         currentRotation += 90;
       }
 
       cube.style.transition = 'transform 0.45s cubic-bezier(0.4, 0, 0.2, 1)';
-      cube.style.transform = 'rotateX(' + currentRotation + 'deg)';
+      cube.style.transform  = 'rotateX(' + currentRotation + 'deg)';
 
       function onEnd() {
         cube.removeEventListener('transitionend', onEnd);
-        count = next;
-        currentRotation = 0;
+        displayedCount    = newCount;
+        currentRotation   = 0;
 
         cube.style.transition = 'none';
-        cube.style.transform = 'rotateX(0deg)';
-
-        front.textContent  = count;
-        top.textContent    = count + 1;
-        bottom.textContent = count - 1;
+        cube.style.transform  = 'rotateX(0deg)';
+        setFaces(displayedCount);
 
         requestAnimationFrame(function() {
           requestAnimationFrame(function() {
             cube.style.transition = 'transform 0.45s cubic-bezier(0.4, 0, 0.2, 1)';
             animating = false;
+
+            if (pendingCount !== null && pendingCount !== displayedCount) {
+              var next = pendingCount;
+              pendingCount = null;
+              animateTo(next);
+            }
           });
         });
       }
@@ -179,8 +231,38 @@
       cube.addEventListener('transitionend', onEnd);
     }
 
-    document.getElementById('btn-inc').addEventListener('click', function() { roll('up'); });
-    document.getElementById('btn-dec').addEventListener('click', function() { roll('down'); });
+    // Listen for real-time changes from Firebase
+    onValue(countRef, function(snapshot) {
+      var val = snapshot.val();
+      if (val === null) val = 0;
+      status.textContent = '';
+      btnInc.disabled = false;
+      btnDec.disabled = false;
+      animateTo(val);
+    }, function(error) {
+      status.textContent = 'Connection error';
+      console.error(error);
+    });
+
+    // Use a transaction so concurrent presses don't clobber each other
+    function change(delta) {
+      btnInc.disabled = true;
+      btnDec.disabled = true;
+      runTransaction(countRef, function(current) {
+        return (current || 0) + delta;
+      }).then(function() {
+        btnInc.disabled = false;
+        btnDec.disabled = false;
+      }).catch(function(err) {
+        console.error(err);
+        btnInc.disabled = false;
+        btnDec.disabled = false;
+        status.textContent = 'Update failed — try again';
+      });
+    }
+
+    btnInc.addEventListener('click', function() { change(1);  });
+    btnDec.addEventListener('click', function() { change(-1); });
   </script>
 </body>
 </html>
