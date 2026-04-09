@@ -3,12 +3,14 @@
   let animating = false;
   let rotationX = 0;
 
-  const cube   = document.getElementById('cube');
-  const front  = document.getElementById('face-front');
-  const top    = document.getElementById('face-top');
+  const cube = document.getElementById('cube');
+  const front = document.getElementById('face-front');
+  const top = document.getElementById('face-top');
   const bottom = document.getElementById('face-bottom');
 
-  function updateFaces() {
+  cube.style.transition = 'transform 0.45s cubic-bezier(0.4, 0, 0.2, 1)';
+
+  function syncFaces() {
     front.textContent = count;
     top.textContent = count + 1;
     bottom.textContent = count - 1;
@@ -18,30 +20,19 @@
     if (animating) return;
     animating = true;
 
-    const next = dir === 'up' ? count + 1 : count - 1;
-    const targetRotation = rotationX + (dir === 'up' ? -90 : 90);
+    count = dir === 'up' ? count + 1 : count - 1;
+    rotationX += dir === 'up' ? -90 : 90;
 
-    front.textContent = count;
-    if (dir === 'up') {
-      top.textContent = next;
-    } else {
-      bottom.textContent = next;
-    }
+    syncFaces();
+    cube.style.transform = `rotateX(${rotationX}deg)`;
 
-    cube.style.transform = `rotateX(${targetRotation}deg)`;
-
-    cube.addEventListener('transitionend', () => {
-      count = next;
-      rotationX = targetRotation;
-      updateFaces();
+    setTimeout(() => {
       animating = false;
-    }, { once: true });
+    }, 460);
   }
 
-  cube.style.transition = 'transform 0.45s cubic-bezier(0.4, 0, 0.2, 1)';
+  syncFaces();
 
   document.getElementById('btn-inc').addEventListener('click', () => roll('up'));
   document.getElementById('btn-dec').addEventListener('click', () => roll('down'));
-
-  updateFaces();
 </script>
