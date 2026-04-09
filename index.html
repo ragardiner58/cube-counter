@@ -8,30 +8,25 @@
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
     body {
-      min-height: 100dvh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
       background: #f9f9f7;
       font-family: system-ui, -apple-system, sans-serif;
     }
 
-    @media (prefers-color-scheme: dark) {
-      body { background: #1a1a18; }
-    }
-
     .wrapper {
-      padding: 2rem;
       display: flex;
       flex-direction: column;
       align-items: center;
+      gap: 2rem;
+      padding: 2rem;
     }
 
     .scene {
       width: 140px;
       height: 140px;
-      perspective: 600px;
-      margin: 0 auto;
+      perspective: 700px;
     }
 
     .cube {
@@ -39,95 +34,77 @@
       height: 140px;
       position: relative;
       transform-style: preserve-3d;
-      transform: rotateX(0deg);
     }
 
     .cube.roll-up {
-      animation: rollUp 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+      animation: rollUp 450ms cubic-bezier(0.4, 0, 0.2, 1);
     }
 
     .cube.roll-down {
-      animation: rollDown 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+      animation: rollDown 450ms cubic-bezier(0.4, 0, 0.2, 1);
     }
 
     @keyframes rollUp {
-      0% { transform: rotateX(0deg); }
-      100% { transform: rotateX(-90deg); }
+      from { transform: rotateX(0deg); }
+      to { transform: rotateX(-90deg); }
     }
 
     @keyframes rollDown {
-      0% { transform: rotateX(0deg); }
-      100% { transform: rotateX(90deg); }
+      from { transform: rotateX(0deg); }
+      to { transform: rotateX(90deg); }
     }
 
     .face {
       position: absolute;
-      width: 140px;
-      height: 140px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      inset: 0;
+      display: grid;
+      place-items: center;
       font-size: 56px;
-      font-weight: 500;
+      font-weight: 600;
       color: #1a1a18;
-      border-radius: 12px;
+      background: #fff;
       border: 1px solid rgba(0, 0, 0, 0.12);
-      background: #ffffff;
+      border-radius: 12px;
       backface-visibility: hidden;
       user-select: none;
     }
 
-    @media (prefers-color-scheme: dark) {
-      .face {
-        color: #f0efe8;
-        background: #2c2c2a;
-        border-color: rgba(255, 255, 255, 0.12);
-      }
-    }
-
-    .face-front  { transform: rotateX(0deg) translateZ(70px); }
+    .face-front  { transform: translateZ(70px); }
     .face-top    { transform: rotateX(90deg) translateZ(70px); }
     .face-bottom { transform: rotateX(-90deg) translateZ(70px); }
 
     .controls {
       display: flex;
       gap: 20px;
-      justify-content: center;
-      margin-top: 2.5rem;
     }
 
     .btn {
       width: 80px;
       height: 80px;
-      border-radius: 50%;
       border: 1px solid rgba(0, 0, 0, 0.18);
-      background: #ffffff;
+      border-radius: 50%;
+      background: #fff;
       color: #1a1a18;
       font-size: 40px;
-      font-weight: 400;
-      line-height: 1;
       cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      transition: background 0.15s, transform 0.1s;
-      -webkit-tap-highlight-color: transparent;
-      touch-action: manipulation;
     }
+
+    .btn:active { transform: scale(0.96); }
+    .btn:disabled { opacity: 0.5; cursor: default; }
 
     @media (prefers-color-scheme: dark) {
+      body { background: #1a1a18; }
+      .face {
+        background: #2c2c2a;
+        color: #f0efe8;
+        border-color: rgba(255, 255, 255, 0.12);
+      }
       .btn {
         background: #2c2c2a;
-        border-color: rgba(255, 255, 255, 0.15);
         color: #f0efe8;
+        border-color: rgba(255, 255, 255, 0.15);
       }
-
-      .btn:hover { background: #3a3a38; }
     }
-
-    .btn:hover { background: #f0efe8; }
-    .btn:active { transform: scale(0.93); }
-    .btn:disabled { opacity: 0.35; cursor: default; transform: none; }
   </style>
 </head>
 <body>
@@ -141,58 +118,67 @@
     </div>
 
     <div class="controls">
-      <button class="btn" id="btn-dec" aria-label="Decrease">-</button>
-      <button class="btn" id="btn-inc" aria-label="Increase">+</button>
+      <button class="btn" id="btn-dec" type="button" aria-label="Decrease">-</button>
+      <button class="btn" id="btn-inc" type="button" aria-label="Increase">+</button>
     </div>
   </div>
 
   <script>
+    const cube = document.getElementById("cube");
+    const front = document.getElementById("face-front");
+    const topFace = document.getElementById("face-top");
+    const bottomFace = document.getElementById("face-bottom");
+    const incButton = document.getElementById("btn-inc");
+    const decButton = document.getElementById("btn-dec");
+
     let count = 0;
     let animating = false;
 
-    const cube = document.getElementById('cube');
-    const front = document.getElementById('face-front');
-    const top = document.getElementById('face-top');
-    const bottom = document.getElementById('face-bottom');
-    const inc = document.getElementById('btn-inc');
-    const dec = document.getElementById('btn-dec');
-
-    function syncFaces() {
-      front.textContent = count;
-      top.textContent = count + 1;
-      bottom.textContent = count - 1;
+    function renderStableFaces() {
+      front.textContent = String(count);
+      topFace.textContent = String(count + 1);
+      bottomFace.textContent = String(count - 1);
     }
 
-    function roll(dir) {
+    function setButtonsDisabled(disabled) {
+      incButton.disabled = disabled;
+      decButton.disabled = disabled;
+    }
+
+    function roll(direction) {
       if (animating) return;
+
       animating = true;
+      setButtonsDisabled(true);
 
-      const next = dir === 'up' ? count + 1 : count - 1;
+      const next = direction === "up" ? count + 1 : count - 1;
 
-      front.textContent = count;
-      if (dir === 'up') {
-        top.textContent = next;
+      front.textContent = String(count);
+      if (direction === "up") {
+        topFace.textContent = String(next);
       } else {
-        bottom.textContent = next;
+        bottomFace.textContent = String(next);
       }
 
-      cube.classList.remove('roll-up', 'roll-down');
+      cube.classList.remove("roll-up", "roll-down");
       void cube.offsetWidth;
-      cube.classList.add(dir === 'up' ? 'roll-up' : 'roll-down');
+      cube.classList.add(direction === "up" ? "roll-up" : "roll-down");
 
-      window.setTimeout(() => {
+      const finish = () => {
+        cube.classList.remove("roll-up", "roll-down");
         count = next;
-        cube.classList.remove('roll-up', 'roll-down');
-        cube.style.transform = 'rotateX(0deg)';
-        syncFaces();
+        renderStableFaces();
         animating = false;
-      }, 450);
+        setButtonsDisabled(false);
+      };
+
+      cube.addEventListener("animationend", finish, { once: true });
     }
 
-    syncFaces();
+    incButton.addEventListener("click", () => roll("up"));
+    decButton.addEventListener("click", () => roll("down"));
 
-    inc.addEventListener('click', () => roll('up'));
-    dec.addEventListener('click', () => roll('down'));
+    renderStableFaces();
   </script>
 </body>
 </html>
