@@ -146,3 +146,41 @@
  <script>
  let count = 0;
  let animating = false;
+
+ const cube = document.getElementById('cube');
+ const front = document.getElementById('face-front');
+ const top = document.getElementById('face-top');
+ const bottom = document.getElementById('face-bottom');
+
+ function roll(dir) {
+ if (animating) return;
+ animating = true;
+
+ const next = dir === 'up' ? count + 1 : count - 1;
+
+ front.textContent = count;
+ if (dir === 'up') {
+ top.textContent = next;
+ } else {
+ bottom.textContent = next;
+ }
+
+ cube.classList.remove('roll-up', 'roll-down');
+ void cube.offsetWidth;
+ cube.classList.add(dir === 'up' ? 'roll-up' : 'roll-down');
+
+ cube.addEventListener('animationend', () => {
+ count = next;
+ cube.classList.remove('roll-up', 'roll-down');
+ front.textContent = count;
+ top.textContent = count + 1;
+ bottom.textContent = count - 1;
+ animating = false;
+ }, { once: true });
+ }
+
+ document.getElementById('btn-inc').addEventListener('click', () => roll('up'));
+ document.getElementById('btn-dec').addEventListener('click', () => roll('down'));
+ </script>
+</body>
+</html>
